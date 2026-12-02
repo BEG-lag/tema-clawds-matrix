@@ -1,0 +1,5 @@
+{
+  "name": "mods-beg-matrix",
+  "owner": { "name": "BEG" },
+  "plugins": [{ "name": "clawds-matrix", "source": "./" }]
+}
