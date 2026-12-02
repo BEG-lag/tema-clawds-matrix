@@ -6,7 +6,7 @@
 
 [English](#english) · Español
 
-Variante del [Tema Clawds](https://github.com/BEG-lag/tema-clawds) para la app de Claude Code (escritorio y móvil): una lluvia de miles de Clawds diminutos cayendo en columnas, como el código que cae en una pantalla, pero con el naranja de Clawd. Cada columna tiene una cabeza que brilla abajo y una cola que se desvanece. Hay tres capas (lejos, media y cerca) que caen a distinta velocidad, y una sola columna con cabeza dorada.
+Variante del [Tema Clawds](https://github.com/BEG-lag/tema-clawds) para la app de Claude Code (escritorio y móvil): una lluvia de más de mil Clawds diminutos cayendo en columnas, como el código que cae en una pantalla, pero con el naranja de Clawd. Cada columna tiene una cabeza que brilla abajo y una cola que se desvanece. Hay tres capas (lejos, media y cerca) que caen a distinta velocidad, y una sola columna con cabeza dorada.
 
 - **Modo oscuro:** Clawds naranjas sobre negro cálido, cabezas color crema.
 - **Modo claro:** Clawds naranjas sobre papel crema, cabezas café.
@@ -71,7 +71,7 @@ MIT para el código y la escena (ver [LICENSE](LICENSE)). `hooks/make-colors.js`
 
 ## English
 
-A variant of the [Clawds theme](https://github.com/BEG-lag/tema-clawds) for the Claude Code app (desktop and mobile): thousands of tiny Clawds raining down in columns, like falling code on a screen, but in Clawd's orange. Each column has a bright head at the bottom and a fading tail, in three layers (far, middle and near) falling at different speeds, with a single golden-headed column. Dark mode is orange on warm black; light mode is orange on cream paper. Headings and tool rows use a monospace font. If the desktop app freezes the background, a still frame of the rain remains. Nothing is drawn in the terminal.
+A variant of the [Clawds theme](https://github.com/BEG-lag/tema-clawds) for the Claude Code app (desktop and mobile): over a thousand tiny Clawds raining down in columns, like falling code on a screen, but in Clawd's orange. Each column has a bright head at the bottom and a fading tail, in three layers (far, middle and near) falling at different speeds, with a single golden-headed column. Dark mode is orange on warm black; light mode is orange on cream paper. Headings and tool rows use a monospace font. If the desktop app freezes the background, a still frame of the rain remains. Nothing is drawn in the terminal.
 
 Install from a terminal with Claude Code open:
 

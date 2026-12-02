@@ -6,9 +6,10 @@
 //
 // Diseño: cada Clawd es un "carácter" de 12 x 8.5 unidades, con 9 variantes (mira a
 // un lado, duerme, levanta brazos, camina, falla de señal...). Una tira es una
-// columna de Clawds cuya cabeza (abajo) brilla y cuya cola se desvanece. Cada
-// columna del fondo reutiliza una tira con <use>, así caben cientos de Clawds en
-// poco texto. Tres capas (lejos, media, cerca) dan profundidad.
+// columna de Clawds cuya cabeza (abajo) brilla y cuya cola se desvanece. Para que
+// la animación fluya, una tira son pocos trazos (cola en cuatro tramos y cabeza), cada
+// columna del fondo la reutiliza con <use>, y no hay transparencias de grupo ni
+// degradados. Tres capas (lejos, media, cerca) dan profundidad con el color.
 // Si la app congela el fondo, cada columna se queda en una pose quieta que ya se
 // ve como un cuadro de la lluvia: la pose va en style y la animación en clases.
 import { writeFileSync } from 'node:fs'
@@ -20,12 +21,12 @@ const here = dirname(fileURLToPath(import.meta.url))
 // Colores de la escena, con el naranja de Clawd. Oscuro: brasas naranjas sobre negro
 // cálido, cabezas color crema. Claro: Clawds naranjas sobre papel crema, cabezas café.
 // "gold" es la única columna distinta: una cabeza dorada.
-const DARK = { bg: '#0B0705', trail: '#F08A62', head: '#FFE9DB', gold: '#F2C14E', scan: '#170E0A' }
-const LIGHT = { bg: '#F4EFE6', trail: '#C9653F', head: '#3A1E12', gold: '#B07A12', scan: '#EAE2D4' }
+const DARK = { bg: '#0B0705', trail: '#F08A62', head: '#FFE9DB', gold: '#F2C14E' }
+const LIGHT = { bg: '#F4EFE6', trail: '#C9653F', head: '#3A1E12', gold: '#B07A12' }
 
 const W = 1600
 const H = 1000
-const STEP = 11 // alto de un carácter más su espacio
+const STEP = 9 // alto de un carácter (8.5) más un hueco mínimo: filas juntas, la cola no parpadea al pasar
 
 // ---------- Generador pseudoaleatorio con semilla (misma escena cada vez) ----------
 let seed = 20261202
@@ -47,57 +48,64 @@ const shuffle = list => {
 }
 const n1 = v => Number(v.toFixed(1))
 
-// ---------- Los caracteres: Clawds de un solo trazo ----------
-// Rectángulos que no se enciman; los ojos son huecos (evenodd), así el fondo se ve a través.
-const R = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`
-const body = R(2, 0, 8, 6)
-const armL = R(-0.2, 3, 2.2, 2)
-const armR = R(10, 3, 2.2, 2)
-const armLup = R(0, -1.4, 2, 2.6)
-const armRup = R(10, -1.4, 2, 2.6)
-const legs = (a = 2.5, b = 2.5) => R(2.5, 6, 1, a) + R(4, 6, 1, b) + R(7, 6, 1, a) + R(8.5, 6, 1, b)
-const eyes = (dx = 0, w = 1, h = 1.6, y = 1.6) => R(4 + dx, y, w, h) + R(7 + dx, y, w, h)
+// ---------- Los caracteres ----------
+// Cada Clawd es una lista de trazos que no se enciman: el cuerpo con los brazos en un
+// solo polígono, las piernas y los ojos, que son huecos (evenodd) para que el fondo se
+// vea a través. Pocos trazos por Clawd = la app lo dibuja rápido y no lo congela.
+const P = pts => `M${pts.map(([x, y]) => `${x} ${y}`).join('L')}z`
+const rect = (x, y, w, h) => ({ x, y, d: `h${w}v${h}h${-w}z` })
+// Cuerpo con brazos: a los lados, arriba (los dos) o saludando (el derecho arriba).
+const torso = {
+  side: [[2, 0], [10, 0], [10, 3], [12.2, 3], [12.2, 5], [10, 5], [10, 6], [2, 6], [2, 5], [-0.2, 5], [-0.2, 3], [2, 3]],
+  up: [[0, -1.4], [2, -1.4], [2, 0], [10, 0], [10, -1.4], [12, -1.4], [12, 1.2], [10, 1.2], [10, 6], [2, 6], [2, 1.2], [0, 1.2]],
+  wave: [[2, 0], [10, 0], [10, -1.4], [12, -1.4], [12, 1.2], [10, 1.2], [10, 6], [2, 6], [2, 5], [-0.2, 5], [-0.2, 3], [2, 3]],
+  // falla de señal: la mitad de arriba corrida a la derecha
+  glitch: [[3, 0], [11, 0], [11, 3], [12.2, 3], [12.2, 5], [10, 5], [10, 6], [2, 6], [2, 5], [-0.2, 5], [-0.2, 3], [3, 3]],
+}
+const legs = (a = 2.5, b = 2.5) => [rect(2.5, 6, 1, a), rect(4, 6, 1, b), rect(7, 6, 1, a), rect(8.5, 6, 1, b)]
+const eyes = (dx = 0, w = 1, h = 1.6, y = 1.6) => [rect(4 + dx, y, w, h), rect(7 + dx, y, w, h)]
 
 const GLYPHS = [
-  body + eyes() + armL + armR + legs(), // normal
-  body + eyes(-0.7) + armL + armR + legs(), // mira a la izquierda
-  body + eyes(0.7) + armL + armR + legs(), // mira a la derecha
-  body + R(3.7, 2.5, 1.6, 0.5) + R(6.7, 2.5, 1.6, 0.5) + armL + armR + legs(), // dormido
-  body + eyes() + armLup + armRup + legs(), // brazos arriba
-  body + eyes(0.4) + armL + armRup + legs(), // saluda
-  body + eyes() + armL + armR + legs(2.5, 1.4), // camina
-  body + eyes(-0.2, 1.4, 2, 1.3) + armL + armR + legs(), // sorprendido
-  // falla de señal: la mitad de arriba corrida a la derecha
-  R(3, 0, 8, 3) + R(5, 1.6, 1, 1.4) + R(8, 1.6, 1, 1.4) + R(2, 3, 8, 3) + armL + R(10, 3, 2.2, 2) + legs(),
+  { t: 'side', parts: [...eyes(), ...legs()] }, // normal
+  { t: 'side', parts: [...eyes(-0.7), ...legs()] }, // mira a la izquierda
+  { t: 'side', parts: [...eyes(0.7), ...legs()] }, // mira a la derecha
+  { t: 'side', parts: [rect(3.7, 2.5, 1.6, 0.5), rect(6.7, 2.5, 1.6, 0.5), ...legs()] }, // dormido
+  { t: 'up', parts: [...eyes(), ...legs()] }, // brazos arriba
+  { t: 'wave', parts: [...eyes(0.4), ...legs()] }, // saluda
+  { t: 'side', parts: [...eyes(), ...legs(2.5, 1.4)] }, // camina
+  { t: 'side', parts: [...eyes(-0.2, 1.4, 2, 1.3), ...legs()] }, // sorprendido
+  { t: 'glitch', parts: [rect(5, 1.6, 1, 1.4), rect(8, 1.6, 1, 1.4), ...legs()] }, // falla de señal
 ]
+const glyphPath = (g, oy) => {
+  const { t, parts } = GLYPHS[g]
+  return P(torso[t].map(([x, y]) => [x, n1(y + oy)])) + parts.map(r => `M${r.x} ${n1(r.y + oy)}${r.d}`).join('')
+}
 
 // ---------- Las tiras ----------
-// Arriba la cola, abajo la cabeza. La cola lleva fill="currentColor" (naranja); la cabeza
-// no lleva fill y hereda el de la columna (crema, o dorado en la columna especial).
+// Para que la animación fluya, una tira son pocos trazos: la cola en cuatro tramos de
+// opacidad creciente (fill-opacity sobre currentColor, que no obliga a dibujar aparte
+// como opacity o un degradado) y la cabeza, sin fill: hereda el de la columna.
+const BANDS = [0.2, 0.4, 0.65, 1]
 const STRIPS = []
-for (let s = 0; s < 14; s++) {
-  const n = Math.floor(between(8, 27))
-  let inner = ''
-  for (let i = 0; i < n; i++) {
-    const g = pick(GLYPHS.map((_, k) => k))
-    const y = i * STEP
-    if (i === n - 1) {
-      inner += `<use href="#g${g}" y="${y}"/>`
-    } else {
-      const op = n1(Math.max(0.08, ((i + 1) / n) ** 1.5))
-      inner += `<use href="#g${g}" y="${y}" fill="currentColor" opacity="${op}"/>`
-    }
+for (let s = 0; s < 10; s++) {
+  const n = Math.floor(between(8, 25))
+  const bands = BANDS.map(() => '')
+  for (let i = 0; i < n - 1; i++) {
+    const b = Math.min(BANDS.length - 1, Math.floor((i / (n - 1)) * BANDS.length))
+    bands[b] += glyphPath(Math.floor(rnd() * GLYPHS.length), i * STEP)
   }
-  STRIPS.push({ n, svg: `<g id="s${s}">${inner}</g>` })
+  const head = glyphPath(Math.floor(rnd() * GLYPHS.length), (n - 1) * STEP)
+  const tail = bands.map((d, b) => (d ? `<path fill="currentColor" fill-opacity="${BANDS[b]}" d="${d}"/>` : '')).join('')
+  STRIPS.push({ n, svg: `<g id="s${s}" fill-rule="evenodd">${tail}<path d="${head}"/></g>` })
 }
 const maxLen = Math.max(...STRIPS.map(s => s.n)) * STEP
 
 // ---------- Las capas ----------
 // k: escala; cols: cuántas columnas; dur: segundos que tarda una columna en cruzar.
 const LAYERS = [
-  { id: 'f', k: 0.9, cols: 84, pitch: 15, opacity: 0.32, dur: [26, 40] },
-  { id: 'm', k: 1.35, cols: 50, pitch: 15, opacity: 0.58, dur: [16, 26] },
-  { id: 'n', k: 2, cols: 18, pitch: 16, opacity: 0.9, dur: [10, 16] },
+  { id: 'f', k: 0.9, cols: 38, pitch: 15, opacity: 0.32, dur: [30, 44] },
+  { id: 'm', k: 1.35, cols: 40, pitch: 15, opacity: 0.58, dur: [22, 32] },
+  { id: 'n', k: 2, cols: 16, pitch: 16, opacity: 0.9, dur: [20, 28] },
 ]
 
 let total = 0
@@ -125,24 +133,39 @@ const layerSvg = LAYERS.map((L, li) => {
   const keyframes = `@keyframes ${L.id}{from{transform:translateY(${from}px)}to{transform:translateY(${to}px)}}`
   return {
     css: `.${L.id} .c{animation:${L.id} 20s linear infinite}${keyframes}`,
-    svg: `<g class="${L.id}" transform="scale(${L.k})" opacity="${L.opacity}">${cols.join('')}</g>`,
+    svg: `<g class="${L.id}" transform="scale(${L.k})">${cols.join('')}</g>`,
   }
 })
 
-const vars = c => `--bg:${c.bg};--t:${c.trail};--h:${c.head};--o:${c.gold};--sc:${c.scan}`
+// La profundidad de cada capa va ya mezclada en sus colores (en vez de opacity en el
+// grupo, que obliga a dibujar la capa entera aparte en cada cuadro).
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
+const mix = (a, b, t) => `#${hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('')}`
+// Luminancia relativa (WCAG). La app retiene cuadros cuando zonas grandes del fondo
+// cambian de claro a oscuro más de 3 veces por segundo, y cada fila de Clawds que pasa
+// es uno de esos cambios. Por eso la cola queda a menos de MAX_SWING de luminancia del
+// fondo (no cuenta como parpadeo) y sólo las cabezas, pequeñas y pocas, brillan.
+const MAX_SWING = 0.2
+const lum = c => hex(c).map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0)
+const quiet = (bg, color) => {
+  let t = 1
+  while (t > 0 && Math.abs(lum(mix(bg, color, t)) - lum(bg)) > MAX_SWING) t -= 0.01
+  return mix(bg, color, t)
+}
+const vars = c =>
+  [`--bg:${c.bg}`, `--o:${mix(c.bg, c.gold, 0.9)}`, ...LAYERS.flatMap(L => [`--t${L.id}:${quiet(c.bg, mix(c.bg, c.trail, L.opacity))}`, `--h${L.id}:${mix(c.bg, c.head, L.opacity)}`])].join(';')
 const css = (
   `svg{${vars(DARK)}}` +
   `@media (prefers-color-scheme:light){svg{${vars(LIGHT)}}}` +
-  `.bg{fill:var(--bg)}.scan{fill:var(--sc)}` +
-  `.c{color:var(--t);fill:var(--h)}.c.o{fill:var(--o)}` +
+  `.bg{fill:var(--bg)}` +
+  LAYERS.map(L => `.${L.id} .c{color:var(--t${L.id});fill:var(--h${L.id})}`).join('') +
+  `.c.o{fill:var(--o)}` +
   layerSvg.map(l => l.css).join('') +
   `@media (prefers-reduced-motion:reduce){*{animation:none!important}}`
 ).replace(/\s*([{}:;,])\s*/g, '$1')
 
 const defs =
   `<defs>` +
-  `<pattern id="sl" width="8" height="4" patternUnits="userSpaceOnUse"><rect class="scan" width="8" height="1.2"/></pattern>` +
-  GLYPHS.map((d, i) => `<path id="g${i}" fill-rule="evenodd" d="${d}"/>`).join('') +
   STRIPS.map(s => s.svg).join('') +
   `</defs>`
 
@@ -151,11 +174,10 @@ const svg =
   defs +
   `<rect class="bg" width="${W}" height="${H}"/>` +
   layerSvg.map(l => l.svg).join('') +
-  `<rect width="${W}" height="${H}" fill="url(#sl)" opacity=".5"/>` +
   `</svg>`
 
-if (svg.length > 55000) {
-  throw new Error(`La escena mide ${svg.length} caracteres; para que la app la dibuje conviene menos de 55000.`)
+if (svg.length > 70000) {
+  throw new Error(`La escena mide ${svg.length} caracteres; para que la app la dibuje conviene menos de 70000.`)
 }
 
 writeFileSync(
